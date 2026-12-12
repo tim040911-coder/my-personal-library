@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>自己的藏書閣</title>
+<meta name="description" content="個人書目分類與藏書瀏覽">
+<style>
+:root{--bg:#f7f3ec;--card:#fffdf8;--ink:#2b2620;--muted:#756b5e;--line:#e3d9c8;--accent:#8a5a2b;--accent2:#315c4d}
+*{box-sizing:border-box}body{margin:0;font-family:"Noto Serif TC","Songti TC",serif;background:var(--bg);color:var(--ink)}
+header{padding:56px 20px 28px;text-align:center}h1{font-size:clamp(2rem,6vw,3.4rem);margin:0 0 10px;letter-spacing:.08em}
+.sub{color:var(--muted);margin:0}.stats{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin:26px auto 6px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 22px;min-width:130px}.stat b{display:block;font-size:1.7rem;color:var(--accent)}
+.controls{max-width:960px;margin:22px auto;padding:0 18px;display:flex;gap:10px;flex-wrap:wrap}
+input{flex:1;min-width:220px;padding:13px 16px;border:1px solid var(--line);border-radius:999px;font:inherit;background:#fff}
+button{padding:12px 18px;border-radius:999px;border:1px solid var(--accent);background:transparent;color:var(--accent);font:inherit;cursor:pointer}
+button.active{background:var(--accent);color:#fff}
+main{max-width:960px;margin:0 auto;padding:6px 18px 60px;display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px}
+.cat{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px}
+.cat h2{margin:0 0 6px;font-size:1.25rem}.count{color:var(--accent2);font-size:.9rem}.desc{color:var(--muted);line-height:1.7;font-size:.95rem}
+ul{padding-left:1.2em;line-height:1.8}.empty{color:#a99c88;font-size:.92rem}
+footer{text-align:center;color:var(--muted);padding:24px;font-size:.9rem}
+</style>
+</head>
+<body>
+<header>
+<h1>自己的藏書閣</h1>
+<p class="sub">個人書目分類與藏書瀏覽</p>
+<div class="stats">
+<div class="stat"><b id="totalBooks">–</b>總藏書</div>
+<div class="stat"><b id="totalCats">–</b>分類</div>
+<div class="stat"><b id="usedCats">–</b>已有藏書分類</div>
+</div>
+</header>
+<div class="controls">
+<input id="q" type="search" placeholder="搜尋書名、作者或分類…" aria-label="搜尋">
+<button id="allBtn" class="active">全部分類</button>
+<button id="usedBtn">只看有書的分類</button>
+</div>
+<main id="grid"><p>載入書目中…</p></main>
+<footer>資料來源：library_data.json · 以 book_v2.py 管理書目</footer>
+<script>
+let data=null, onlyUsed=false;
+const grid=document.getElementById('grid'), q=document.getElementById('q');
+function render(){
+  if(!data)return;
+  const kw=q.value.trim().toLowerCase(); grid.innerHTML='';
+  for(const [name,desc] of Object.entries(data.categories)){
+    const books=data.library[name]||[];
+    if(onlyUsed&&!books.length)continue;
+    const hay=(name+' '+desc+' '+books.map(b=>b.title+' '+(b.author||'')).join(' ')).toLowerCase();
+    if(kw&&!hay.includes(kw))continue;
+    const el=document.createElement('section'); el.className='cat';
+    const h=document.createElement('h2'); h.textContent=name; el.appendChild(h);
+    const c=document.createElement('div'); c.className='count'; c.textContent='目前 '+books.length+' 本'; el.appendChild(c);
+    const d=document.createElement('p'); d.className='desc'; d.textContent=desc; el.appendChild(d);
+    if(books.length){const ul=document.createElement('ul');
+      for(const b of books){const li=document.createElement('li'); li.textContent='《'+b.title+'》'+(b.author?'（'+b.author+'）':''); ul.appendChild(li);}
+      el.appendChild(ul);
+    }else{const e=document.createElement('p'); e.className='empty'; e.textContent='尚無藏書'; el.appendChild(e);}
+    grid.appendChild(el);
+  }
+  if(!grid.children.length)grid.innerHTML='<p>找不到符合的分類或書籍。</p>';
+}
+fetch('library_data.json').then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(d=>{
+  data=d;
+  const counts=Object.values(d.library).map(v=>v.length);
+  document.getElementById('totalBooks').textContent=counts.reduce((a,b)=>a+b,0);
+  document.getElementById('totalCats').textContent=Object.keys(d.categories).length;
+  document.getElementById('usedCats').textContent=counts.filter(n=>n>0).length;
+  render();
+}).catch(()=>{grid.innerHTML='<p>無法載入 library_data.json。</p>'});
+q.addEventListener('input',render);
+const allBtn=document.getElementById('allBtn'),usedBtn=document.getElementById('usedBtn');
+allBtn.onclick=()=>{onlyUsed=false;allBtn.classList.add('active');usedBtn.classList.remove('active');render()};
+usedBtn.onclick=()=>{onlyUsed=true;usedBtn.classList.add('active');allBtn.classList.remove('active');render()};
+</script>
+</body>
+</html>
