@@ -105,6 +105,7 @@ label{font-size:.95rem;color:var(--muted)}
 "use strict";
 const DATA_KEY="my-personal-library-data-v1";
 const KEY_KEY="my-personal-library-gemini-key";
+const BASE_KEY="my-personal-library-repo-base-v1";
 const MODEL="gemini-3.1-flash-lite";
 let data=null, onlyUsed=false, pendingBook=null, candidates=[], candIdx=0;
 const $=id=>document.getElementById(id);
@@ -238,7 +239,7 @@ say("已將 "+formatBook(book)+" 加入「"+cat+"」。");
 
 function cleanName(text){
 text=text.trim().replace(/^[-*•]\s*/,"");
-if(/^\d+[.、)]/.test(text))text=text.slice(2).trim();
+text=text.replace(/^\d+[.、)]\s*/,"");
 return text.replace(/^[*`]+|[*`]+$/g,"").trim();
 }
 async function askAI(book){
@@ -310,7 +311,8 @@ else{$("aiArea").innerHTML="";say("AI 無法判斷這本書的分類，請手動
 finally{$("aiBtn").disabled=false;}
 };
 $("manualAddBtn").onclick=()=>{
-const book=pendingBook||readPendingBook(); if(!book)return;
+const curTitle=$("newTitle").value.trim(), curAuthor=$("newAuthor").value.trim();
+const book=(pendingBook&&pendingBook.title===curTitle&&pendingBook.author===curAuthor)?pendingBook:readPendingBook(); if(!book)return;
 addBookTo($("manualCat").value,book);
 };
 $("saveKeyBtn").onclick=()=>{
@@ -342,7 +344,7 @@ $("exportJsonBtn").onclick=()=>download("library_data.json",JSON.stringify(data,
 $("exportTxtBtn").onclick=()=>{
 const nonEmpty=Object.entries(data.library).filter(([,v])=>v.length).sort((a,b)=>b[1].length-a[1].length);
 let out="=== 自己的藏書閣 — 個人書單匯出 ===\n總藏書數："+totalBooks()+" 本（分佈於 "+nonEmpty.length+" 個分類）\n\n";
-for(const [name,books] of nonEmpty){out+="（"+books.length+" 本）\n";
+for(const [name,books] of nonEmpty){out+="【"+name+"】（"+books.length+" 本）\n";
 books.forEach((b,i)=>{out+=" "+(i+1)+". "+formatBook(b)+"\n";}); out+="\n";}
 download("my_books.txt",out,"text/plain;charset=utf-8");
 };
@@ -358,21 +360,44 @@ e.target.value="";
 };
 $("resetBtn").onclick=async()=>{
 if(!confirm("確定要捨棄瀏覽器中的修改，重置為儲存庫的 library_data.json 嗎？"))return;
-localStorage.removeItem(DATA_KEY); await loadFromRepo(); say("已重置為儲存庫資料。");
+localStorage.removeItem(DATA_KEY); localStorage.removeItem(BASE_KEY); await loadFromRepo(); say("已重置為儲存庫資料。");
 };
 
-async function loadFromRepo(){
+function normalize(d){for(const n of Object.keys(d.categories))if(!d.library[n])d.library[n]=[];return d;}
+async function fetchRepo(){
 const res=await fetch("library_data.json",{cache:"no-store"});
 if(!res.ok)throw new Error(res.status);
-data=await res.json();
-for(const n of Object.keys(data.categories))if(!data.library[n])data.library[n]=[];
+return normalize(await res.json());
+}
+async function loadFromRepo(){
+data=await fetchRepo();
+localStorage.setItem(BASE_KEY,JSON.stringify(data));
 save(); render();
 }
 (async()=>{
 const saved=localStorage.getItem(DATA_KEY);
-if(saved){try{data=JSON.parse(saved);render();say("已載入你瀏覽器中儲存的書目。");return;}catch(e){}}
-try{await loadFromRepo();}
-catch(e){grid.innerHTML="<p>無法載入 library_data.json。</p>";}
+const base=localStorage.getItem(BASE_KEY);
+let repo=null;
+try{repo=await fetchRepo();}catch(e){}
+if(repo){
+const repoStr=JSON.stringify(repo);
+if(saved&&!base){ /* first run after this fix: adopt current repo as baseline, keep local edits */
+localStorage.setItem(BASE_KEY,repoStr);
+try{data=normalize(JSON.parse(saved));render();say("已載入你瀏覽器中儲存的書目。");return;}catch(e){}
+}
+if(!saved||saved===base){
+const updated=base&&repoStr!==base;
+data=repo;localStorage.setItem(BASE_KEY,repoStr);save();render();
+say(updated?"已載入儲存庫更新的書目。":"已載入儲存庫書目。");return;
+}
+if(repoStr!==base&&repoStr!==saved){
+try{data=normalize(JSON.parse(saved));render();
+say("注意：儲存庫書目已更新，但你瀏覽器裡也有未同步的修改，已先保留瀏覽器版本。請先匯出備份，再按「重置為儲存庫資料」載入新版。");return;}catch(e){}
+}
+}
+if(saved){try{data=normalize(JSON.parse(saved));render();say("已載入你瀏覽器中儲存的書目。");return;}catch(e){}}
+if(repo){data=repo;localStorage.setItem(BASE_KEY,JSON.stringify(repo));save();render();return;}
+grid.innerHTML="<p>無法載入 library_data.json。</p>";
 })();
 </script>
 </body>
