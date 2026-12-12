@@ -129,8 +129,31 @@ const total=totalBooks();
 $("statsArea").textContent=total===0?"目前沒有藏書。":
 "總藏書 "+total+" 本，已有藏書分類 "+nonEmpty.length+" / "+Object.keys(data.categories).length+
 " 個。藏書量前 5 名："+nonEmpty.slice(0,5).map(([n,v])=>n+" "+v.length+" 本（"+(Math.round(v.length/total*1000)/10)+"%）").join("、");
-// grid
+// grid: searching shows matching books; otherwise category cards
 const kw=q.value.trim().toLowerCase(); grid.innerHTML="";
+if(kw){
+const matches=[];
+for(const [cat,books] of Object.entries(data.library))
+books.forEach((b,i)=>{
+if(b.title.toLowerCase().includes(kw)||(b.author||"").toLowerCase().includes(kw)||cat.toLowerCase().includes(kw))
+matches.push({cat,b,i});
+});
+if(!matches.length){const p=document.createElement("p");p.textContent="找不到包含「"+q.value.trim()+"」的書籍。";grid.appendChild(p);return;}
+const head=document.createElement("p"); head.className="note";
+head.textContent="共找到 "+matches.length+" 本書："; grid.appendChild(head);
+for(const {cat,b,i} of matches){
+const el=document.createElement("section"); el.className="cat";
+const h=document.createElement("h3"); h.textContent=formatBook(b); el.appendChild(h);
+const c=document.createElement("div"); c.className="count"; c.textContent="分類："+cat; el.appendChild(c);
+const ops=document.createElement("div"); ops.className="row"; ops.style.marginTop="12px";
+const mv=document.createElement("button"); mv.className="small"; mv.textContent="搬移";
+mv.onclick=()=>moveBook(cat,i);
+const del=document.createElement("button"); del.className="small danger"; del.textContent="刪除";
+del.onclick=()=>{if(confirm("確定要刪除 "+formatBook(b)+" 嗎？")){data.library[cat].splice(i,1);save();render();say("已刪除 "+formatBook(b)+"。");}};
+ops.append(mv,del); el.appendChild(ops); grid.appendChild(el);
+}
+return;
+}
 for(const [name,desc] of Object.entries(data.categories)){
 const books=data.library[name]||[];
 if(onlyUsed&&!books.length)continue;
