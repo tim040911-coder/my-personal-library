@@ -4,76 +4,353 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>自己的藏書閣</title>
-<meta name="description" content="個人書目分類與藏書瀏覽">
+<meta name="description" content="個人書目分類與管理，含 Gemini AI 分類推薦">
 <style>
-:root{--bg:#f7f3ec;--card:#fffdf8;--ink:#2b2620;--muted:#756b5e;--line:#e3d9c8;--accent:#8a5a2b;--accent2:#315c4d}
+:root{--bg:#f7f3ec;--card:#fffdf8;--ink:#2b2620;--muted:#756b5e;--line:#e3d9c8;--accent:#8a5a2b;--accent2:#315c4d;--danger:#9c3a2e}
 *{box-sizing:border-box}body{margin:0;font-family:"Noto Serif TC","Songti TC",serif;background:var(--bg);color:var(--ink)}
-header{padding:56px 20px 28px;text-align:center}h1{font-size:clamp(2rem,6vw,3.4rem);margin:0 0 10px;letter-spacing:.08em}
-.sub{color:var(--muted);margin:0}.stats{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin:26px auto 6px}
+header{padding:48px 20px 20px;text-align:center}h1{font-size:clamp(2rem,6vw,3.4rem);margin:0 0 10px;letter-spacing:.08em}
+.sub{color:var(--muted);margin:0}.stats{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin:24px auto 6px}
 .stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 22px;min-width:130px}.stat b{display:block;font-size:1.7rem;color:var(--accent)}
-.controls{max-width:960px;margin:22px auto;padding:0 18px;display:flex;gap:10px;flex-wrap:wrap}
-input{flex:1;min-width:220px;padding:13px 16px;border:1px solid var(--line);border-radius:999px;font:inherit;background:#fff}
-button{padding:12px 18px;border-radius:999px;border:1px solid var(--accent);background:transparent;color:var(--accent);font:inherit;cursor:pointer}
-button.active{background:var(--accent);color:#fff}
-main{max-width:960px;margin:0 auto;padding:6px 18px 60px;display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px}
+.wrap{max-width:1060px;margin:0 auto;padding:0 18px 60px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;margin:16px 0}
+.panel h2{margin:0 0 14px;font-size:1.3rem}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+input,select,textarea{padding:11px 14px;border:1px solid var(--line);border-radius:10px;font:inherit;background:#fff;color:var(--ink)}
+input[type=search]{flex:1;min-width:220px;border-radius:999px}.grow{flex:1;min-width:180px}
+button{padding:10px 16px;border-radius:999px;border:1px solid var(--accent);background:transparent;color:var(--accent);font:inherit;cursor:pointer}
+button:hover{background:#f3e8d7}button.primary{background:var(--accent);color:#fff}button.active{background:var(--accent);color:#fff}
+button.small{padding:5px 11px;font-size:.88rem}button.danger{border-color:var(--danger);color:var(--danger)}
+button:disabled{opacity:.5;cursor:wait}
+.note{color:var(--muted);font-size:.92rem;line-height:1.7}.status{min-height:1.6em;color:var(--accent2);margin:8px 2px}
+main{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px;margin-top:16px}
 .cat{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px}
-.cat h2{margin:0 0 6px;font-size:1.25rem}.count{color:var(--accent2);font-size:.9rem}.desc{color:var(--muted);line-height:1.7;font-size:.95rem}
-ul{padding-left:1.2em;line-height:1.8}.empty{color:#a99c88;font-size:.92rem}
+.cat h3{margin:0 0 6px;font-size:1.25rem}.count{color:var(--accent2);font-size:.9rem}.desc{color:var(--muted);line-height:1.7;font-size:.95rem}
+.book{display:flex;gap:8px;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding:9px 0}
+.book.t{line-height:1.6}.book.ops{display:flex;gap:6px;flex-shrink:0}.empty{color:#a99c88;font-size:.92rem}
+.ai-card{border:2px solid var(--accent2);border-radius:14px;padding:18px;margin-top:14px;background:#f4f8f5}
+.ai-card h3{margin:0 0 8px;color:var(--accent2)}
 footer{text-align:center;color:var(--muted);padding:24px;font-size:.9rem}
+label{font-size:.95rem;color:var(--muted)}
 </style>
 </head>
 <body>
 <header>
 <h1>自己的藏書閣</h1>
-<p class="sub">個人書目分類與藏書瀏覽</p>
+<p class="sub">個人書目分類與管理 · Gemini AI 分類推薦</p>
 <div class="stats">
 <div class="stat"><b id="totalBooks">–</b>總藏書</div>
 <div class="stat"><b id="totalCats">–</b>分類</div>
 <div class="stat"><b id="usedCats">–</b>已有藏書分類</div>
 </div>
 </header>
-<div class="controls">
+<div class="wrap">
+<p class="status" id="status" role="status"></p>
+
+<section class="panel">
+<h2>新增書籍</h2>
+<div class="row">
+<input id="newTitle" class="grow" placeholder="書名（必填）">
+<input id="newAuthor" class="grow" placeholder="作者（可空白）">
+</div>
+<div class="row" style="margin-top:12px">
+<button id="aiBtn" class="primary">請 AI 推薦分類</button>
+<label for="manualCat">或自行選擇：</label>
+<select id="manualCat" class="grow"></select>
+<button id="manualAddBtn">加入此分類</button>
+</div>
+<div id="aiArea"></div>
+<hr style="border:none;border-top:1px solid var(--line);margin:18px 0">
+<div class="row">
+<input id="apiKey" type="password" class="grow" placeholder="Gemini API Key（只存在你自己的瀏覽器）" autocomplete="off">
+<button id="saveKeyBtn">儲存金鑰</button>
+<button id="clearKeyBtn">清除金鑰</button>
+</div>
+<p class="note">金鑰只會存在這台裝置的瀏覽器 localStorage，不會寫進 GitHub 儲存庫，也不會傳給本站以外的任何人；AI 分類時直接由你的瀏覽器呼叫 Google Gemini API。請勿把金鑰貼到聊天或公開頁面。</p>
+</section>
+
+<section class="panel">
+<h2>查看與搜尋書目</h2>
+<div class="row">
 <input id="q" type="search" placeholder="搜尋書名、作者或分類…" aria-label="搜尋">
 <button id="allBtn" class="active">全部分類</button>
 <button id="usedBtn">只看有書的分類</button>
 </div>
 <main id="grid"><p>載入書目中…</p></main>
-<footer>資料來源：library_data.json · 以 book_v2.py 管理書目</footer>
+</section>
+
+<section class="panel">
+<h2>管理分類</h2>
+<div class="row">
+<input id="catName" class="grow" placeholder="新分類名稱">
+<input id="catDesc" class="grow" placeholder="分類定義與關鍵字說明">
+<button id="addCatBtn" class="primary">新增分類</button>
+</div>
+<p class="note">修改定義或刪除分類，請用下方每個分類卡片上的按鈕。刪除有書的分類時，可選擇先搬移書籍或連同書籍一起刪除；至少保留一個分類。</p>
+</section>
+
+<section class="panel">
+<h2>藏書統計與資料</h2>
+<div id="statsArea" class="note"></div>
+<div class="row" style="margin-top:12px">
+<button id="exportJsonBtn">匯出 library_data.json</button>
+<button id="exportTxtBtn">匯出書單 my_books.txt</button>
+<label>匯入 JSON <input id="importFile" type="file" accept=".json,application/json"></label>
+<button id="resetBtn" class="danger">重置為儲存庫資料</button>
+</div>
+<p class="note">你在這個頁面做的修改會自動存在瀏覽器 localStorage，不會自動同步回 GitHub。要更新網站上的公開書目，請匯出 library_data.json 後提交到儲存庫（或請 Muse 幫你同步）。</p>
+</section>
+</div>
+<footer>自己的藏書閣 · 網頁版功能對應 book_v2.py</footer>
+
 <script>
-let data=null, onlyUsed=false;
-const grid=document.getElementById('grid'), q=document.getElementById('q');
+"use strict";
+const DATA_KEY="my-personal-library-data-v1";
+const KEY_KEY="my-personal-library-gemini-key";
+const MODEL="gemini-3.1-flash-lite";
+let data=null, onlyUsed=false, pendingBook=null, candidates=[], candIdx=0;
+const $=id=>document.getElementById(id);
+const grid=$("grid"), q=$("q"), statusEl=$("status");
+function say(msg){statusEl.textContent=msg;}
+function save(){localStorage.setItem(DATA_KEY,JSON.stringify(data));}
+function formatBook(b){return "《"+b.title+"》"+(b.author?"（"+b.author+"）":"");}
+function totalBooks(){return Object.values(data.library).reduce((a,v)=>a+v.length,0);}
+
 function render(){
-  if(!data)return;
-  const kw=q.value.trim().toLowerCase(); grid.innerHTML='';
-  for(const [name,desc] of Object.entries(data.categories)){
-    const books=data.library[name]||[];
-    if(onlyUsed&&!books.length)continue;
-    const hay=(name+' '+desc+' '+books.map(b=>b.title+' '+(b.author||'')).join(' ')).toLowerCase();
-    if(kw&&!hay.includes(kw))continue;
-    const el=document.createElement('section'); el.className='cat';
-    const h=document.createElement('h2'); h.textContent=name; el.appendChild(h);
-    const c=document.createElement('div'); c.className='count'; c.textContent='目前 '+books.length+' 本'; el.appendChild(c);
-    const d=document.createElement('p'); d.className='desc'; d.textContent=desc; el.appendChild(d);
-    if(books.length){const ul=document.createElement('ul');
-      for(const b of books){const li=document.createElement('li'); li.textContent='《'+b.title+'》'+(b.author?'（'+b.author+'）':''); ul.appendChild(li);}
-      el.appendChild(ul);
-    }else{const e=document.createElement('p'); e.className='empty'; e.textContent='尚無藏書'; el.appendChild(e);}
-    grid.appendChild(el);
-  }
-  if(!grid.children.length)grid.innerHTML='<p>找不到符合的分類或書籍。</p>';
+if(!data)return;
+$("totalBooks").textContent=totalBooks();
+$("totalCats").textContent=Object.keys(data.categories).length;
+$("usedCats").textContent=Object.values(data.library).filter(v=>v.length).length;
+// manual category select, keep selection
+const sel=$("manualCat"), prev=sel.value; sel.innerHTML="";
+for(const name of Object.keys(data.categories)){const o=document.createElement("option");o.value=name;o.textContent=name;sel.appendChild(o);}
+if(prev&&data.categories[prev])sel.value=prev;
+// stats top 5
+const nonEmpty=Object.entries(data.library).filter(([,v])=>v.length).sort((a,b)=>b[1].length-a[1].length);
+const total=totalBooks();
+$("statsArea").textContent=total===0?"目前沒有藏書。":
+"總藏書 "+total+" 本，已有藏書分類 "+nonEmpty.length+" / "+Object.keys(data.categories).length+
+" 個。藏書量前 5 名："+nonEmpty.slice(0,5).map(([n,v])=>n+" "+v.length+" 本（"+(Math.round(v.length/total*1000)/10)+"%）").join("、");
+// grid
+const kw=q.value.trim().toLowerCase(); grid.innerHTML="";
+for(const [name,desc] of Object.entries(data.categories)){
+const books=data.library[name]||[];
+if(onlyUsed&&!books.length)continue;
+const hay=(name+" "+desc+" "+books.map(b=>b.title+" "+(b.author||"")).join(" ")).toLowerCase();
+if(kw&&!hay.includes(kw))continue;
+const el=document.createElement("section"); el.className="cat";
+const h=document.createElement("h3"); h.textContent=name; el.appendChild(h);
+const c=document.createElement("div"); c.className="count"; c.textContent="目前 "+books.length+" 本"; el.appendChild(c);
+const d=document.createElement("p"); d.className="desc"; d.textContent=desc; el.appendChild(d);
+if(books.length){
+books.forEach((b,i)=>{
+const row=document.createElement("div"); row.className="book";
+const t=document.createElement("span"); t.className="t"; t.textContent=formatBook(b); row.appendChild(t);
+const ops=document.createElement("span"); ops.className="ops";
+const mv=document.createElement("button"); mv.className="small"; mv.textContent="搬移";
+mv.onclick=()=>moveBook(name,i);
+const del=document.createElement("button"); del.className="small danger"; del.textContent="刪除";
+del.onclick=()=>{if(confirm("確定要刪除 "+formatBook(b)+" 嗎？")){data.library[name].splice(i,1);save();render();say("已刪除 "+formatBook(b)+"。");}};
+ops.appendChild(mv); ops.appendChild(del); row.appendChild(ops); el.appendChild(row);
+});
+}else{const e=document.createElement("p"); e.className="empty"; e.textContent="尚無藏書"; el.appendChild(e);}
+const ops=document.createElement("div"); ops.className="row"; ops.style.marginTop="12px";
+const edit=document.createElement("button"); edit.className="small"; edit.textContent="修改定義";
+edit.onclick=()=>{const nd=prompt("「"+name+"」的新定義：",data.categories[name]);
+if(nd&&nd.trim()){data.categories[name]=nd.trim();save();render();say("已更新分類「"+name+"」的定義。");}};
+const delCat=document.createElement("button"); delCat.className="small danger"; delCat.textContent="刪除分類";
+delCat.onclick=()=>deleteCategory(name);
+ops.appendChild(edit); ops.appendChild(delCat); el.appendChild(ops);
+grid.appendChild(el);
 }
-fetch('library_data.json').then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(d=>{
-  data=d;
-  const counts=Object.values(d.library).map(v=>v.length);
-  document.getElementById('totalBooks').textContent=counts.reduce((a,b)=>a+b,0);
-  document.getElementById('totalCats').textContent=Object.keys(d.categories).length;
-  document.getElementById('usedCats').textContent=counts.filter(n=>n>0).length;
-  render();
-}).catch(()=>{grid.innerHTML='<p>無法載入 library_data.json。</p>'});
-q.addEventListener('input',render);
-const allBtn=document.getElementById('allBtn'),usedBtn=document.getElementById('usedBtn');
-allBtn.onclick=()=>{onlyUsed=false;allBtn.classList.add('active');usedBtn.classList.remove('active');render()};
-usedBtn.onclick=()=>{onlyUsed=true;usedBtn.classList.add('active');allBtn.classList.remove('active');render()};
+if(!grid.children.length)grid.innerHTML="<p>找不到符合的分類或書籍。</p>";
+}
+
+function moveBook(fromCat,idx){
+const names=Object.keys(data.categories).filter(n=>n!==fromCat);
+const choice=prompt("把 "+formatBook(data.library[fromCat][idx])+" 搬移到哪個分類？請輸入分類名稱：\n"+names.join("、"));
+if(!choice)return;
+const target=choice.trim();
+if(!data.categories[target]||target===fromCat){say("目標分類無效，已取消搬移。");return;}
+const [book]=data.library[fromCat].splice(idx,1);
+data.library[target].push(book); save(); render();
+say("已將 "+formatBook(book)+" 從「"+fromCat+"」搬移到「"+target+"」。");
+}
+
+function deleteCategory(name){
+if(Object.keys(data.categories).length<=1){say("至少要保留一個分類，無法再刪除。");return;}
+const books=data.library[name]||[];
+if(!books.length){
+if(confirm("確定要刪除空分類「"+name+"」嗎？")){delete data.categories[name];delete data.library[name];save();render();say("已刪除分類「"+name+"」。");}
+return;
+}
+const move=confirm("分類「"+name+"」裡面還有 "+books.length+" 本書。\n按「確定」：先把書搬到其他分類再刪除。\n按「取消」：改選是否連同書籍一起刪除。");
+if(move){
+const names=Object.keys(data.categories).filter(n=>n!==name);
+const choice=prompt("請輸入接收這些書的分類名稱：\n"+names.join("、"));
+if(!choice||!data.categories[choice.trim()]||choice.trim()===name){say("目標分類無效，已取消刪除。");return;}
+const target=choice.trim();
+data.library[target].push(...books);
+delete data.categories[name]; delete data.library[name]; save(); render();
+say("已將 "+books.length+" 本書搬到「"+target+"」，並刪除「"+name+"」。");
+}else if(confirm("確定要連同 "+books.length+" 本書一起刪除分類「"+name+"」嗎？")){
+delete data.categories[name]; delete data.library[name]; save(); render();
+say("已刪除分類「"+name+"」及其中的所有書籍。");
+}
+}
+
+function readPendingBook(){
+const title=$("newTitle").value.trim(), author=$("newAuthor").value.trim();
+if(!title){say("請先輸入書名。");return null;}
+for(const [cat,books] of Object.entries(data.library))
+for(const b of books)
+if(b.title.trim().toLowerCase()===title.toLowerCase())
+if(!confirm("提醒：《"+title+"》已在「"+cat+"」中，確定還要新增嗎？")){say("已取消新增。");return null;}
+return {title,author};
+}
+function addBookTo(cat,book){
+data.library[cat].push(book); save(); render();
+$("newTitle").value=""; $("newAuthor").value=""; $("aiArea").innerHTML="";
+pendingBook=null; candidates=[];
+say("已將 "+formatBook(book)+" 加入「"+cat+"」。");
+}
+
+function cleanName(text){
+text=text.trim().replace(/^[-*•]\s*/,"");
+if(/^\d+[.、)]/.test(text))text=text.slice(2).trim();
+return text.replace(/^[*`]+|[*`]+$/g,"").trim();
+}
+async function askAI(book){
+const key=localStorage.getItem(KEY_KEY)||"";
+if(!key)return null;
+const categoryText=Object.entries(data.categories).map(([n,d])=>"- "+n+"："+d).join("\n");
+const prompt="你是一位熟悉人文社會科學、民族誌與台灣研究的圖書分類助理。\n\n"+
+"請根據以下書籍資訊，了解這本書的實際內容與研究主題：\n書名："+book.title+"\n作者："+(book.author||"未提供")+"\n\n"+
+"以下是本書目系統的分類及其定義：\n"+categoryText+"\n\n"+
+"分類規則：\n1. 根據書籍實際內容、研究主題與核心概念進行判斷，不要只看書名關鍵字。\n"+
+"2. 必須參考各分類的定義，從上述「已經存在的分類名稱」選出最符合的前 3 個分類，由最適合排到第三適合。\n"+
+"3. 只能選擇上述已經存在的分類名稱，不能自己創造或修改分類名稱。\n"+
+"4. 如果無法確認書籍內容，請只回答「無法判斷」。\n\n"+
+"輸出格式（每行一個，最多 3 行，不要加多餘說明）：\n分類名稱｜一句話簡短理由";
+const res=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+MODEL+":generateContent",{
+method:"POST",
+headers:{"x-goog-api-key":key,"Content-Type":"application/json"},
+body:JSON.stringify({contents:[{parts:[{text:prompt}]}]})
+});
+if(!res.ok)throw new Error("Gemini API 回應 "+res.status);
+const json=await res.json();
+const raw=((json.candidates||[])[0]?.content?.parts||[]).map(p=>p.text||"").join("").trim();
+if(!raw||raw.includes("無法判斷"))return [];
+const results=[],used=new Set();
+for(const line of raw.split("\n")){
+const t=line.trim(); if(!t)continue;
+const sep=t.includes("｜")?"｜":(t.includes("|")?"|":null);
+const name=cleanName(sep?t.split(sep)[0]:t);
+const reason=sep?t.split(sep).slice(1).join(sep).trim():"AI 未提供理由";
+if(data.categories[name]&&!used.has(name)){results.push({name,reason});used.add(name);}
+if(results.length===3)break;
+}
+return results;
+}
+
+function showCandidate(){
+const area=$("aiArea"); area.innerHTML="";
+if(candIdx>=candidates.length){
+const p=document.createElement("p"); p.className="note";
+p.textContent="AI 的推薦都已經看過了。請用上方「自行選擇」加入，或取消。";
+area.appendChild(p); return;
+}
+const {name,reason}=candidates[candIdx];
+const card=document.createElement("div"); card.className="ai-card";
+const h=document.createElement("h3"); h.textContent="[AI 第 "+(candIdx+1)+" 順位推薦] "+name; card.appendChild(h);
+const d=document.createElement("p"); d.className="desc"; d.textContent="分類定義："+data.categories[name]; card.appendChild(d);
+const r=document.createElement("p"); r.textContent="推薦理由："+reason; card.appendChild(r);
+const row=document.createElement("div"); row.className="row";
+const ok=document.createElement("button"); ok.className="primary"; ok.textContent="確認加入此分類";
+ok.onclick=()=>addBookTo(name,pendingBook);
+const next=document.createElement("button"); next.textContent="換一個推薦";
+next.onclick=()=>{candIdx++;showCandidate();};
+const manual=document.createElement("button"); manual.textContent="自行選擇分類";
+manual.onclick=()=>{area.innerHTML="";say("請用上方下拉選單自行選擇分類，再按「加入此分類」。");$("manualCat").focus();};
+const cancel=document.createElement("button"); cancel.textContent="取消";
+cancel.onclick=()=>{area.innerHTML="";pendingBook=null;say("已取消。");};
+row.append(ok,next,manual,cancel); card.appendChild(row); area.appendChild(card);
+}
+
+$("aiBtn").onclick=async()=>{
+const book=readPendingBook(); if(!book)return;
+if(!localStorage.getItem(KEY_KEY)){say("尚未儲存 Gemini API Key。請先在下方貼上金鑰並按「儲存金鑰」，或改用自行選擇分類。");$("apiKey").focus();return;}
+pendingBook=book; $("aiBtn").disabled=true; say("正在請 AI 分析書籍內容並比對分類…");
+try{
+candidates=await askAI(book); candIdx=0;
+if(candidates&&candidates.length){say("");showCandidate();}
+else{$("aiArea").innerHTML="";say("AI 無法判斷這本書的分類，請手動選擇分類。");}
+}catch(e){$("aiArea").innerHTML="";say("呼叫 Gemini API 發生錯誤（"+e.message+"），請檢查金鑰或改用手動選擇。");}
+finally{$("aiBtn").disabled=false;}
+};
+$("manualAddBtn").onclick=()=>{
+const book=pendingBook||readPendingBook(); if(!book)return;
+addBookTo($("manualCat").value,book);
+};
+$("saveKeyBtn").onclick=()=>{
+const k=$("apiKey").value.trim();
+if(!k){say("請先貼上 Gemini API Key。");return;}
+localStorage.setItem(KEY_KEY,k); $("apiKey").value="";
+say("金鑰已儲存在這台裝置的瀏覽器。");
+};
+$("clearKeyBtn").onclick=()=>{localStorage.removeItem(KEY_KEY);$("apiKey").value="";say("已清除儲存在瀏覽器的金鑰。");};
+$("addCatBtn").onclick=()=>{
+const name=$("catName").value.trim(), desc=$("catDesc").value.trim();
+if(!name){say("請輸入新分類名稱。");return;}
+if(data.categories[name]){say("分類「"+name+"」已經存在。");return;}
+if(!desc){say("分類定義不能空白。");return;}
+data.categories[name]=desc; data.library[name]=[]; save(); render();
+$("catName").value=""; $("catDesc").value="";
+say("已新增分類「"+name+"」。");
+};
+q.addEventListener("input",render);
+$("allBtn").onclick=()=>{onlyUsed=false;$("allBtn").classList.add("active");$("usedBtn").classList.remove("active");render();};
+$("usedBtn").onclick=()=>{onlyUsed=true;$("usedBtn").classList.add("active");$("allBtn").classList.remove("active");render();};
+
+function download(filename,text,type){
+const a=document.createElement("a");
+a.href=URL.createObjectURL(new Blob([text],{type}));
+a.download=filename; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+$("exportJsonBtn").onclick=()=>download("library_data.json",JSON.stringify(data,null,2)+"\n","application/json");
+$("exportTxtBtn").onclick=()=>{
+const nonEmpty=Object.entries(data.library).filter(([,v])=>v.length).sort((a,b)=>b[1].length-a[1].length);
+let out="=== 自己的藏書閣 — 個人書單匯出 ===\n總藏書數："+totalBooks()+" 本（分佈於 "+nonEmpty.length+" 個分類）\n\n";
+for(const [name,books] of nonEmpty){out+="（"+books.length+" 本）\n";
+books.forEach((b,i)=>{out+=" "+(i+1)+". "+formatBook(b)+"\n";}); out+="\n";}
+download("my_books.txt",out,"text/plain;charset=utf-8");
+};
+$("importFile").onchange=async e=>{
+const f=e.target.files[0]; if(!f)return;
+try{
+const imported=JSON.parse(await f.text());
+if(!imported.categories||!imported.library)throw new Error("格式不符");
+for(const n of Object.keys(imported.categories))if(!imported.library[n])imported.library[n]=[];
+data=imported; save(); render(); say("已匯入 "+f.name+"。");
+}catch(err){say("匯入失敗："+err.message);}
+e.target.value="";
+};
+$("resetBtn").onclick=async()=>{
+if(!confirm("確定要捨棄瀏覽器中的修改，重置為儲存庫的 library_data.json 嗎？"))return;
+localStorage.removeItem(DATA_KEY); await loadFromRepo(); say("已重置為儲存庫資料。");
+};
+
+async function loadFromRepo(){
+const res=await fetch("library_data.json",{cache:"no-store"});
+if(!res.ok)throw new Error(res.status);
+data=await res.json();
+for(const n of Object.keys(data.categories))if(!data.library[n])data.library[n]=[];
+save(); render();
+}
+(async()=>{
+const saved=localStorage.getItem(DATA_KEY);
+if(saved){try{data=JSON.parse(saved);render();say("已載入你瀏覽器中儲存的書目。");return;}catch(e){}}
+try{await loadFromRepo();}
+catch(e){grid.innerHTML="<p>無法載入 library_data.json。</p>";}
+})();
 </script>
 </body>
 </html>

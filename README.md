@@ -4,7 +4,10 @@
 
 ## 網頁版
 
-開啟 GitHub Pages 網址即可瀏覽全部分類、搜尋書名／作者／分類，並查看藏書統計。網頁讀取 `library_data.json` 顯示資料。
+開啟 GitHub Pages 網址即可使用完整功能：新增書籍（Gemini AI 推薦分類，含確認／換一個／自行選擇）、刪除／搬移書籍、管理分類、查看與搜尋書目、藏書統計與匯出書單。
+
+- Gemini API Key 由使用者在頁面輸入，只存在自己瀏覽器的 localStorage，不會寫進儲存庫。
+- 頁面上的修改存在瀏覽器 localStorage；匯出 `library_data.json` 後提交到儲存庫，即可更新公開書目。
 
 ## Python 版
 
